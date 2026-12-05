@@ -49,7 +49,7 @@ import {
 import { DEFAULT_INPUT_BUFFER_MS, InputBuffer } from './input';
 import { PatternGenerator } from './patterns';
 
-const BEST_SCORE_STORAGE_KEY = 'gingerbread_village_dash_best_score_v1';
+const BEST_SCORE_STORAGE_KEY = 'gingerbread_village_sled_best_score_v1';
 
 function readStoredBestScore(): number {
   try {

@@ -55,7 +55,7 @@ function makeTestCoin(id: number, lane: -1 | 0 | 1, z: number, y = 0.85): Collec
   };
 }
 
-describe('Gingerbread Village Dash — Core Game Engine', () => {
+describe('Gingerbread Village Sled — Core Game Engine', () => {
   it('never spawns an impossible 3-full-blocker wall across 200 generated waves', () => {
     const gen = new PatternGenerator(makeSeededRng(42));
     const zones = [

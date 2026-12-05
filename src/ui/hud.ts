@@ -145,7 +145,7 @@ export class HudManager {
         <div class="hud-title-header">
           <div class="hud-title-banner">
             <div class="hud-title-banner-inner">
-              <h1 class="hud-title-text">GINGERBREAD<br/>VILLAGE DASH</h1>
+              <h1 class="hud-title-text">GINGERBREAD<br/>VILLAGE SLED</h1>
               <p class="hud-title-sub">Downhill Holiday Sled Run</p>
             </div>
           </div>

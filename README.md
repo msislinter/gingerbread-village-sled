@@ -1,4 +1,4 @@
-# Gingerbread Village Dash
+# Gingerbread Village Sled
 
 A 3D downhill endless runner built with TypeScript, Three.js, and Vite. Ride a wooden sled as a gingerbread character from the snowy summit down through a moonlit gingerbread village.
 
