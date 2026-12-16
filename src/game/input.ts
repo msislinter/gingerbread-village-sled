@@ -134,6 +134,9 @@ export class InputController {
   }
 
   private handleKeyDown = (event: KeyboardEvent): void => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.target instanceof Element && event.target.closest('dialog')) return;
+    if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return;
     this.callbacks.onUserGesture?.();
 
     const code = event.code;

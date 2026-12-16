@@ -183,8 +183,9 @@ export class GameEngine {
     this.ensureWavesAhead();
   }
 
-  startRun(): void {
-    this.phase = 'playing';
+  private reset(phase: 'playing' | 'title'): void {
+    if (this.isNewBest && this.phase !== 'gameover') writeStoredBestScore(this.bestScore);
+    this.phase = phase;
     this.scoreFloat = 0;
     this.isNewBest = false;
     this.coins = 0;
@@ -207,7 +208,15 @@ export class GameEngine {
     this.inputBuffer.clear();
     this.patternGenerator.reset();
     this.nextWaveSpawnZ = -INITIAL_SAFE_DISTANCE;
+  }
 
+  returnToTitle(): void {
+    this.reset('title');
+    if (this.autoSpawn) this.populatePreviewTrack();
+  }
+
+  startRun(): void {
+    this.reset('playing');
     if (this.autoSpawn) {
       // Friendly lead-in coin line so the player gets immediate chime feedback
       for (let i = 0; i < 5; i++) {
@@ -524,7 +533,7 @@ export class GameEngine {
       const wave = this.patternGenerator.generateWave(
         this.nextWaveSpawnZ,
         this.speed,
-        this.zone.id
+        getZoneForDistance(this.distance - this.nextWaveSpawnZ).id
       );
       this.obstacles.push(...wave.obstacles);
       this.collectibles.push(...wave.collectibles);

@@ -147,8 +147,11 @@ export class WorldEntityRenderer {
       if (obs.hit) continue;
       activeObsIds.add(obs.id);
       let group = this.obstacleMeshes.get(obs.id);
-      if (!group) {
+      // A fresh run can reuse preview IDs for a different obstacle or pickup.
+      if (group?.name !== obs.kind) {
+        if (group) this.root.remove(group);
         group = this.createObstacleMesh(obs);
+        group.name = obs.kind;
         this.obstacleMeshes.set(obs.id, group);
         this.root.add(group);
       }
@@ -170,8 +173,10 @@ export class WorldEntityRenderer {
       if (col.collected) continue;
       activeColIds.add(col.id);
       let group = this.collectibleMeshes.get(col.id);
-      if (!group) {
+      if (group?.name !== col.kind) {
+        if (group) this.root.remove(group);
         group = this.createCollectibleMesh(col.kind);
+        group.name = col.kind;
         this.collectibleMeshes.set(col.id, group);
         this.root.add(group);
       }

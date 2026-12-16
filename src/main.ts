@@ -69,6 +69,12 @@ function bootstrap(): void {
 
   const engine = new GameEngine();
   const sound = new SoundManager();
+  const muteKey = 'gingerbread_village_sled_muted';
+  try {
+    sound.setMuted(localStorage.getItem(muteKey) === 'true');
+  } catch {
+    // Storage can be blocked in private browsing.
+  }
 
   const startOrRestart = (): void => {
     sound.unlock();
@@ -95,6 +101,11 @@ function bootstrap(): void {
   const hud = new HudManager(hudRoot, {
     onStart: startOrRestart,
     onRestart: startOrRestart,
+    onHome: () => {
+      sound.setMusicPlaying(false);
+      sound.playUiClick();
+      engine.returnToTitle();
+    },
     onTogglePause: togglePause,
     onActivateMagnet: () => {
       activateMagnet();
@@ -103,7 +114,21 @@ function bootstrap(): void {
       sound.unlock();
       sound.toggleMute();
       sound.playUiClick();
+      try {
+        localStorage.setItem(muteKey, String(sound.isMuted()));
+      } catch {
+        // Mute still works for this session.
+      }
     },
+  });
+
+  const pauseWhenAway = (): void => {
+    engine.setPaused(true);
+    sound.setMusicPlaying(false);
+  };
+  window.addEventListener('blur', pauseWhenAway);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pauseWhenAway();
   });
 
   // Keyboard & swipe gestures

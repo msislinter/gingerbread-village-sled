@@ -56,6 +56,28 @@ function makeTestCoin(id: number, lane: -1 | 0 | 1, z: number, y = 0.85): Collec
 }
 
 describe('Gingerbread Village Sled — Core Game Engine', () => {
+  it('returns to the preview with the record intact and no stale run inputs or boosts', () => {
+    const engine = new GameEngine({ rng: makeSeededRng(42) });
+    engine.startRun();
+    engine.step(0.1);
+    const score = engine.getSnapshot().score;
+    expect(score).toBeGreaterThan(0);
+    engine.queueAction('jump');
+    engine.activateMagnet();
+    engine.grantShield();
+    engine.togglePause();
+    engine.returnToTitle();
+    expect(engine.getSnapshot()).toMatchObject({
+      phase: 'title', score: 0, bestScore: score, distance: 0, isNewBest: false,
+      magnetCharges: STARTING_MAGNET_CHARGES, powerUps: { magnetTimer: 0, shieldActive: false },
+    });
+    expect(engine.getSnapshot().collectibles.length).toBeGreaterThan(0);
+    expect(engine.step(0.1)).toEqual([]);
+    engine.startRun();
+    expect(engine.step(0.1)).toEqual([]);
+    expect(engine.getSnapshot().player.isJumping).toBe(false);
+  });
+
   it('never spawns an impossible 3-full-blocker wall across 200 generated waves', () => {
     const gen = new PatternGenerator(makeSeededRng(42));
     const zones = [

@@ -22,7 +22,9 @@ export class GingerbreadSledCharacter {
   private readonly cookieRig = new THREE.Group();
   private readonly upperBodyGroup = new THREE.Group();
   private readonly headGroup = new THREE.Group();
+  private readonly hatGroup = new THREE.Group();
   private readonly hatTipGroup = new THREE.Group();
+  private readonly wavingArm = new THREE.Group();
   private readonly scarfTailLeft = new THREE.Group();
   private readonly scarfTailRight = new THREE.Group();
 
@@ -42,6 +44,16 @@ export class GingerbreadSledCharacter {
 
   constructor() {
     this.group.add(this.sledPivot);
+
+    const shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(3, 4.4),
+      new THREE.MeshBasicMaterial({
+        map: getSnowSpriteTexture(), color: 0x192e58, transparent: true, opacity: 0.64, depthWrite: false,
+      })
+    );
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.025;
+    this.sledPivot.add(shadow);
 
     this.buildWoodenSled();
     this.buildGingerbreadCookie();
@@ -244,7 +256,7 @@ export class GingerbreadSledCharacter {
     this.sledPivot.add(this.cookieRig);
 
     const cookieMat = new THREE.MeshStandardMaterial({
-      color: 0xc26e2d,
+      color: 0xe68a40,
       roughness: 0.66,
       metalness: 0.04,
     });
@@ -258,7 +270,7 @@ export class GingerbreadSledCharacter {
       metalness: 0.12,
     });
     const redMat = new THREE.MeshStandardMaterial({
-      color: 0xdc2626,
+      color: 0xf41c36,
       roughness: 0.55,
     });
     const greenMat = new THREE.MeshStandardMaterial({
@@ -319,17 +331,19 @@ export class GingerbreadSledCharacter {
 
     // Rounded cookie arms reaching forward to grip the wooden sled handles
     for (const side of [-1, 1]) {
-      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.36, 6, 12), cookieMat);
-      arm.position.set(side * 0.44, 0.29, -0.28);
-      arm.rotation.x = Math.PI * 0.38;
-      arm.rotation.z = -side * 0.44;
+      const shoulder = side === -1 ? this.wavingArm : new THREE.Group();
+      shoulder.position.set(side * 0.32, 0.38, -0.08);
+      shoulder.rotation.set(1.19, 0, side * 0.46);
+      this.upperBodyGroup.add(shoulder);
+      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.42, 6, 12), cookieMat);
+      arm.position.y = -0.22;
       arm.castShadow = true;
-      this.upperBodyGroup.add(arm);
+      shoulder.add(arm);
 
-      const wristCuff = new THREE.Mesh(new THREE.TorusGeometry(0.098, 0.024, 6, 14), icingMat);
-      wristCuff.position.set(side * 0.55, 0.19, -0.44);
-      wristCuff.rotation.x = Math.PI * 0.38;
-      this.upperBodyGroup.add(wristCuff);
+      const wristCuff = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.024, 6, 14), icingMat);
+      wristCuff.position.y = -0.31;
+      wristCuff.rotation.x = Math.PI / 2;
+      shoulder.add(wristCuff);
     }
 
     // Cozy red knitted scarf around neck + two fluttering tails trailing behind (+Z)
@@ -368,6 +382,9 @@ export class GingerbreadSledCharacter {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.046, 10, 10), chocoMat);
       eye.position.set(side * 0.13, 0.06, -0.29);
       this.headGroup.add(eye);
+      const glint = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), icingMat);
+      glint.position.set(0.012, 0.015, -0.041);
+      eye.add(glint);
 
       const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), cheekMat);
       cheek.scale.set(1.2, 0.75, 0.5);
@@ -389,7 +406,7 @@ export class GingerbreadSledCharacter {
     this.headGroup.add(smile);
 
     // Cozy curved Red Santa Hat arching playfully back-and-to-the-side with fluffy brim & pom-pom
-    const hatGroup = new THREE.Group();
+    const hatGroup = this.hatGroup;
     hatGroup.position.set(0, 0.23, 0.01);
     hatGroup.rotation.z = -0.14;
     hatGroup.rotation.x = 0.08;
@@ -485,17 +502,21 @@ export class GingerbreadSledCharacter {
 
     // Smooth sled carving roll, subtle yaw into turn, and pitch
     const idleBob = phase === 'title' ? Math.sin(runTime * 2.6) * 0.035 : 0;
-    this.sledPivot.position.y = idleBob;
+    const title = phase === 'title';
+    // The road rises toward +Z, so the rig needs a negative X rotation to rest on it.
+    this.group.rotation.x = -snapshot.slopePitch;
+    this.sledPivot.position.y = 0.04;
     this.sledPivot.rotation.z = player.tiltRoll;
-    this.sledPivot.rotation.y = -player.tiltRoll * 0.42;
-    this.sledPivot.rotation.x = player.pitchAngle * 0.72;
+    this.sledPivot.rotation.y = title ? 2.23 : -player.tiltRoll * 0.42;
+    this.sledPivot.rotation.x = title ? 0 : (player.pitchAngle - snapshot.slopePitch) * 0.72;
+    this.wavingArm.rotation.set(title ? 0.15 : 1.19, 0, title ? -2.25 + Math.sin(runTime * 5) * 0.24 : -0.46);
 
     // Full-scale aerodynamic lie-flat sled tuck (folds deeply forward onto the wooden deck, zero shrinking!)
     const targetDuck = player.isDucking ? 1 : 0;
     this.duckBlend += (targetDuck - this.duckBlend) * Math.min(1, dt * 18);
-    this.cookieRig.scale.set(1, 1, 1);
+    this.cookieRig.scale.setScalar(title ? 1.12 : 1);
     this.cookieRig.rotation.x = 0;
-    this.cookieRig.position.set(0, 0.38 - this.duckBlend * 0.04, 0.12);
+    this.cookieRig.position.set(0, 0.38 - this.duckBlend * 0.04 + idleBob, 0.12);
 
     this.upperBodyGroup.rotation.x = -this.duckBlend * 1.32;
     this.upperBodyGroup.position.set(
@@ -509,8 +530,12 @@ export class GingerbreadSledCharacter {
     const flutter = Math.sin(runTime * (12 * speedNorm)) * 0.18;
     const flutter2 = Math.cos(runTime * (14 * speedNorm) + 0.8) * 0.22;
 
-    this.headGroup.rotation.x = this.duckBlend * 0.46;
+    this.headGroup.scale.setScalar(title ? 1.23 : 1);
+    this.headGroup.position.y = title ? 1.02 : 0.91;
+    this.headGroup.rotation.y = title ? 0.58 : 0;
+    this.headGroup.rotation.x = title ? 0.18 : this.duckBlend * 0.46;
     this.headGroup.rotation.z = -player.tiltRoll * 0.45 + Math.sin(runTime * 4.5) * 0.03;
+    this.hatGroup.rotation.y = title ? 0.96 : 0;
     this.hatTipGroup.rotation.z = flutter * 0.65 - player.tiltRoll * 0.5;
     this.hatTipGroup.rotation.x = Math.abs(flutter) * 0.35 + this.duckBlend * 0.45;
 
@@ -548,8 +573,8 @@ export class GingerbreadSledCharacter {
     }
 
     // Continuous billowy twin snow-spray rooster-tails behind both rear runners
-    if ((phase === 'playing' || phase === 'title') && !player.isJumping && player.y <= 0.05) {
-      const baseRate = phase === 'playing' ? 58 + speed * 0.95 : 22;
+    if (phase === 'playing' && !player.isJumping && player.y <= 0.05) {
+      const baseRate = 58 + speed * 0.95;
       this.spraySpawnAcc += dt * baseRate;
       while (this.spraySpawnAcc >= 1) {
         this.spraySpawnAcc -= 1;

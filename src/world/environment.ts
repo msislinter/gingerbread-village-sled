@@ -1,19 +1,14 @@
 import * as THREE from 'three';
 import type { GameSnapshot } from '../types';
-import { getTrackCurvePos, LANE_WIDTH, SLOPE_GRADE } from '../game/constants';
+import { CURVE_FACTOR, getTrackCurvePos, LANE_WIDTH, SLOPE_GRADE } from '../game/constants';
 import {
   getSnowRoadTexture,
   getSnowSpriteTexture,
   getWoodSlatTexture,
 } from './textures';
-import {
-  createChocolateArchBridge,
-  createChristmasTree,
-  createGingerbreadCottage,
-  createSideCandyCane,
-  createSideGiftBox,
-  createVillageSkylineVista,
-} from './props';
+import { createVillageSkylineVista } from './props';
+import { VillageRoute } from './route';
+import { VillageSky } from './sky';
 
 const TRACK_Z_START = 18;
 const TRACK_Z_END = -175;
@@ -21,34 +16,9 @@ const TRACK_SEGMENTS = 60;
 const ROAD_HALF_W = LANE_WIDTH * 1.86; // 5.58 -> total 11.16
 const BANK_OUTER_W = 42;
 
-interface PooledProp {
-  mesh: THREE.Object3D;
-  offsetX: number;
-  baseSlot: number;
-  spacing: number;
-  span: number;
-}
-
 function trackPos(z: number, curveOffset: number): { xOffset: number; yOffset: number } {
   if (z > 0) return { xOffset: 0, yOffset: z * SLOPE_GRADE };
   return getTrackCurvePos(z, curveOffset);
-}
-
-function createSkyTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 32;
-  c.height = 256;
-  const ctx = c.getContext('2d')!;
-  const g = ctx.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0.0, '#0a2468');
-  g.addColorStop(0.38, '#1d55b8');
-  g.addColorStop(0.62, '#6fa0e8');
-  g.addColorStop(1.0, '#2a4e99');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 32, 256);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
 }
 
 function createRibbon(width: number, xCenter: number, mat: THREE.Material): THREE.Mesh {
@@ -105,8 +75,9 @@ export class VillageEnvironment {
   private readonly leftBank: THREE.Mesh;
   private readonly rightBank: THREE.Mesh;
   private readonly roadTex: THREE.CanvasTexture;
-  private readonly props: PooledProp[] = [];
-  private readonly bridges: Array<{ mesh: THREE.Group; slot: number }> = [];
+  private readonly sky: VillageSky;
+  private readonly route: VillageRoute;
+  private readonly fences: THREE.Group[] = [];
   private readonly vista: THREE.Group;
   private readonly snowPoints: THREE.Points;
   private readonly snowVel: Float32Array;
@@ -119,11 +90,7 @@ export class VillageEnvironment {
 
   constructor(scene: THREE.Scene) {
     scene.background = new THREE.Color(0x163d94);
-    scene.fog = new THREE.FogExp2(0x2e5aa8, 0.0042);
-
-    // Bright luminous moonlit + warm village lighting
-    const hemi = new THREE.HemisphereLight(0x8bb8ff, 0xdceaff, 1.22);
-    scene.add(hemi);
+    this.sky = new VillageSky(scene);
 
     const moonLight = new THREE.DirectionalLight(0xeef6ff, 1.4);
     moonLight.position.set(-28, 48, 22);
@@ -133,17 +100,10 @@ export class VillageEnvironment {
     warmFill.position.set(22, 14, -36);
     scene.add(warmFill);
 
-    // Sky dome + twinkling stars + seamless full moon + soft flanking clouds
-    const sky = new THREE.Mesh(
-      new THREE.SphereGeometry(260, 24, 16),
-      new THREE.MeshBasicMaterial({ map: createSkyTexture(), side: THREE.BackSide, fog: false })
-    );
-    scene.add(sky);
-
-    const starPos = new Float32Array(320 * 3);
-    for (let i = 0; i < 320; i++) {
-      const th = Math.random() * Math.PI * 2;
-      const ph = Math.random() * Math.PI * 0.44;
+    const starPos = new Float32Array(640 * 3);
+    for (let i = 0; i < 640; i++) {
+      const th = -Math.random() * Math.PI;
+      const ph = (0.29 + Math.random() * 0.2) * Math.PI;
       const r = 235;
       starPos[i * 3] = Math.sin(ph) * Math.cos(th) * r;
       starPos[i * 3 + 1] = Math.cos(ph) * r + 6;
@@ -153,7 +113,8 @@ export class VillageEnvironment {
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
     this.starsMat = new THREE.PointsMaterial({
       color: 0xffffff,
-      size: 1.5,
+      size: 0.75,
+      map: getSnowSpriteTexture(),
       transparent: true,
       opacity: 0.92,
       fog: false,
@@ -165,7 +126,7 @@ export class VillageEnvironment {
       new THREE.CircleGeometry(7.2, 32),
       new THREE.MeshBasicMaterial({ color: 0xfff7d6, fog: false })
     );
-    moon.position.set(-14, 39, -158);
+    moon.position.set(-58, 33, -158);
     scene.add(moon);
 
     const moonHalo = new THREE.Sprite(
@@ -179,7 +140,8 @@ export class VillageEnvironment {
         fog: false,
       })
     );
-    moonHalo.position.set(-14, 39, -159);
+    moonHalo.position.copy(moon.position);
+    moonHalo.position.z -= 1;
     moonHalo.scale.set(29, 29, 1);
     scene.add(moonHalo);
 
@@ -187,7 +149,7 @@ export class VillageEnvironment {
     const cloudMat = new THREE.MeshBasicMaterial({
       color: 0x9ec0f8,
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.16,
       depthWrite: false,
       fog: false,
     });
@@ -251,92 +213,26 @@ export class VillageEnvironment {
     this.rightBank = createRibbon(BANK_OUTER_W, ROAD_HALF_W + BANK_OUTER_W * 0.5, bankMat);
     scene.add(this.roadMesh, this.leftBank, this.rightBank);
 
-    // Pooled wooden snow-topped fences + candy canes & gift boxes
+    this.route = new VillageRoute(scene, ROAD_HALF_W);
     const woodMat = new THREE.MeshStandardMaterial({ map: getWoodSlatTexture(), roughness: 0.8 });
     const snowMat = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 0.55 });
-    const fenceSpacing = 11.2;
-    const fenceCount = 17;
-    for (let i = 0; i < fenceCount; i++) {
-      for (const side of [-1, 1] as const) {
-        const seg = createFenceSegment(woodMat, snowMat);
-        if (i % 3 === 0) {
-          const cane = createSideCandyCane();
-          cane.position.set(side * 0.85, 0, -1.5);
-          cane.rotation.y = side === -1 ? 0.3 : Math.PI - 0.3;
-          seg.add(cane);
-        } else if (i % 3 === 1) {
-          const gift = createSideGiftBox();
-          gift.position.set(side * 0.9, 0, 1.2);
-          gift.rotation.y = i * 0.5;
-          seg.add(gift);
-        }
-        scene.add(seg);
-        this.props.push({
-          mesh: seg,
-          offsetX: side * (ROAD_HALF_W + 0.16),
-          baseSlot: i,
-          spacing: fenceSpacing,
-          span: fenceCount * fenceSpacing,
-        });
+    const fence = createFenceSegment(woodMat, snowMat);
+    for (let i = 0; i < 17; i++) {
+      const pair = new THREE.Group();
+      for (const side of [-1, 1]) {
+        const section = fence.clone();
+        section.position.x = side * (ROAD_HALF_W + 0.16);
+        pair.add(section);
       }
-    }
-
-    // Primary inner village tier: lush glowing gingerbread cottages & decorated Christmas trees
-    const innerSpacing = 10.5;
-    const innerCount = 18;
-    for (let i = 0; i < innerCount; i++) {
-      for (const side of [-1, 1] as const) {
-        const isCottage = (i + (side === 1 ? 1 : 0)) % 3 !== 2;
-        const mesh = isCottage
-          ? createGingerbreadCottage(i + (side === 1 ? 2 : 0))
-          : createChristmasTree(1.1 + (i % 3) * 0.22);
-        mesh.rotation.y = side === -1 ? Math.PI * 0.36 : -Math.PI * 0.36;
-        scene.add(mesh);
-        this.props.push({
-          mesh,
-          offsetX: side * (isCottage ? 10.6 + (i % 3) * 0.9 : 8.9 + (i % 2) * 0.9),
-          baseSlot: i,
-          spacing: innerSpacing,
-          span: innerCount * innerSpacing,
-        });
-      }
-    }
-
-    // Second outer village tier on elevated snowbanks for rich widescreen village depth
-    const outerSpacing = 13.5;
-    const outerCount = 14;
-    for (let i = 0; i < outerCount; i++) {
-      for (const side of [-1, 1] as const) {
-        const isCottage = (i + (side === 1 ? 0 : 1)) % 2 === 0;
-        const mesh = isCottage
-          ? createGingerbreadCottage(i + 1)
-          : createChristmasTree(1.35 + (i % 3) * 0.25);
-        mesh.scale.multiplyScalar(isCottage ? 1.12 : 1.0);
-        mesh.rotation.y = side === -1 ? Math.PI * 0.28 : -Math.PI * 0.28;
-        scene.add(mesh);
-        this.props.push({
-          mesh,
-          offsetX: side * (18.8 + ((i * 3) % 4) * 1.65),
-          baseSlot: i + 0.45,
-          spacing: outerSpacing,
-          span: outerCount * outerSpacing,
-        });
-      }
-    }
-
-    // Periodic Chocolate & Gingerbread Arch Bridges
-    for (let i = 0; i < 2; i++) {
-      const bridge = createChocolateArchBridge();
-      scene.add(bridge);
-      this.bridges.push({ mesh: bridge, slot: i });
+      scene.add(pair);
+      this.fences.push(pair);
     }
 
     // Distant Downhill Village Skyline Vista
     this.vista = createVillageSkylineVista();
     scene.add(this.vista);
 
-    // 450 falling snowflakes
-    const snowCount = 450;
+    const snowCount = 850;
     const sPos = new Float32Array(snowCount * 3);
     this.snowVel = new Float32Array(snowCount);
     for (let i = 0; i < snowCount; i++) {
@@ -390,30 +286,15 @@ export class VillageEnvironment {
     // Sync snow track UV 1:1 with world distance (18 repeats across 193 units)
     this.roadTex.offset.y = (dist * (18 / (TRACK_Z_START - TRACK_Z_END))) % 1;
 
-    // Advance pooled fences, inner cottages, and outer village tier TOWARD the player (+Z) as distance increases
-    for (const p of this.props) {
-      const raw = ((dist + p.baseSlot * p.spacing) % p.span + p.span) % p.span;
-      const z = TRACK_Z_START - p.span + raw;
+    this.sky.update(dist, this.elapsed);
+    this.route.update(dist, curve);
+    const span = this.fences.length * 11.2;
+    this.fences.forEach((pair, i) => {
+      const z = TRACK_Z_START - span + (dist + i * 11.2) % span;
       const { xOffset, yOffset } = trackPos(z, curve);
-      const bankLift = Math.max(0, Math.abs(p.offsetX) - ROAD_HALF_W) * 0.075;
-      p.mesh.position.set(xOffset + p.offsetX, yOffset + bankLift, z);
-      p.mesh.rotation.x = -SLOPE_GRADE * 0.55;
-    }
-
-    // Advance grand overhead chocolate arch bridges TOWARD the player (+Z) every 95m
-    // Hide right after sled clears underneath (z > 1.2) so bridges never clip the chase camera at z = 8.6
-    const bridgeSpacing = 95;
-    const bridgeSpan = bridgeSpacing * this.bridges.length;
-    for (const b of this.bridges) {
-      const raw = ((dist + b.slot * bridgeSpacing + 145) % bridgeSpan + bridgeSpan) % bridgeSpan;
-      const z = TRACK_Z_START - bridgeSpan + raw;
-      b.mesh.visible = z <= 1.2;
-      if (b.mesh.visible) {
-        const { xOffset, yOffset } = trackPos(z, curve);
-        b.mesh.position.set(xOffset, yOffset, z);
-        b.mesh.rotation.x = -SLOPE_GRADE * 0.4;
-      }
-    }
+      pair.position.set(xOffset, yOffset, z);
+      pair.rotation.set(-Math.atan(SLOPE_GRADE), -Math.atan(2 * CURVE_FACTOR * Math.max(0, -z) * curve), 0);
+    });
 
     // Distant downhill village skyline vista approaches subtly as zone.progress advances
     const vistaZ = -152 + snapshot.zone.progress * 18;
@@ -439,10 +320,18 @@ export class VillageEnvironment {
   setupCamera(camera: THREE.PerspectiveCamera, snapshot: GameSnapshot): void {
     const curveAhead = getTrackCurvePos(-28, snapshot.trackCurveOffset).xOffset * 0.55;
     if (snapshot.phase === 'title') {
-      const sway = Math.sin(this.elapsed * 0.65) * 1.15;
-      this.camPos.set(sway, 4.65, 7.6);
-      this.camTarget.set(curveAhead * 0.45, -2.4, -26);
+      // Shift the projection rather than stretching the sled at the edge of wide screens.
+      const stacked = camera.aspect <= 1;
+      const sway = Math.sin(this.elapsed * 0.55) * 0.08;
+      const z = stacked ? (camera.aspect >= 0.85 ? 7.4 : 6.5) : Math.max(4.45, 5.5 / camera.aspect);
+      const x = stacked ? 0 : -0.9;
+      const offset = stacked ? 0 : -x / z - camera.aspect * 0.23;
+      camera.setViewOffset(camera.aspect, 1, offset, 0, camera.aspect, 1);
+      this.camPos.set(x + sway, 2.05, z);
+      this.camTarget.set(x, stacked ? 1.42 : 1.22, 0);
+      this.duckCamBlend = 0;
     } else {
+      if (camera.view?.enabled) camera.clearViewOffset();
       const duckTarget = snapshot.player.isDucking ? 1 : 0;
       this.duckCamBlend += (duckTarget - this.duckCamBlend) * 0.22;
       const targetX = snapshot.player.x * 0.48;

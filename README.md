@@ -22,18 +22,20 @@ You start at the snowy summit and slide continuously downhill through five festi
 ## Features
 
 - **Cute 3D Gingerbread Character & Wooden Sled:** Piped white icing details, curved Santa hat, fluttering red scarf, and a slatted wooden sled with twin snow-spray plumes that stays visible beneath the character while carving, jumping, and ducking.
-- **Continuous Downhill Gingerbread Village:** Moonlit starry sky, glowing full moon, snow-capped alpine peaks, two tiers of warm glowing gingerbread cottages, chocolate arch bridges, decorated Christmas trees, falling snow, and a distant valley skyline.
+- **Five gingerbread neighborhoods:** Pass frosted summit chalets, striped sweet stalls, chocolate arches with cookie bakers, a clock-tower plaza, and star-topped cabins under the northern lights. The sky blends between neighborhoods as the 1,000 m route loops.
 - **Subway Surfers-Style Controls:** Responsive 3-lane steering, jump arcs, full-scale lie-flat sled tuck + camera dip for ducking under overhead arches, mid-air fast-fall, and 150ms input buffering.
 - **Collectibles & Power-Ups:** Spinning golden star coins, candy canes, peppermints, Coin Magnet (with clickable HUD charge button), Sugar Shield, and 2x Sweet Multiplier.
-- **Zero External Assets:** All 3D geometry, procedural canvas textures, particle effects, and Web Audio festive SFX/music are generated directly in code.
+- **Self-contained assets:** The game generates its 3D geometry, textures, effects, and audio in code. Lilita One and Nunito are bundled locally via Fontsource.
 
 ## Controls
 
+- **Start:** Select Play or press `Enter` or `Space`. Open How to play for a quick guide.
 - **Switch lanes:** Swipe left/right, `ArrowLeft` / `ArrowRight`, or `A` / `D`
 - **Jump:** Swipe up, `ArrowUp`, `W`, or `Space`
 - **Duck / fast-fall:** Swipe down, `ArrowDown`, or `S`
 - **Activate Coin Magnet:** Tap/click the bottom-left Magnet button, or press `E`, `M`, or `Shift`
-- **Pause:** Top-left yellow button, `P`, or `Escape`
+- **Pause:** Top-left pause button, `P`, or `Escape`. Switching away also pauses your run.
+- **Resume or retry:** Select Resume or Ride again, or press `Enter`. The pause and results screens also let you return to the main menu.
 
 ## Run Locally
 
